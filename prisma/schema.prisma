@@ -29,7 +29,24 @@ model File {
   contentHash String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  shares      Share[]
 
   @@index([ownerId, parentId])
   @@index([status])
+}
+
+model Share {
+  id            String   @id @default(cuid())
+  fileId         String
+  file           File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  token          String   @unique
+  passwordHash   String?
+  expiresAt      DateTime?
+  allowDownload  Boolean  @default(true)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([fileId, isActive])
+  @@index([token])
 }

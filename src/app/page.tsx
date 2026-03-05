@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CloudUpload, Database, Eye, HardDriveDownload, Search, Trash2, RotateCcw } from "lucide-react";
+import { AlertTriangle, CloudUpload, Database, Eye, HardDriveDownload, Link2, Search, Trash2, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,6 +64,7 @@ export default function Home() {
   const [uploadState, setUploadState] = useState<UploadState | null>(null);
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [lastShareUrl, setLastShareUrl] = useState<string | null>(null);
 
   async function loadData(filter: "active" | "trashed" | "all", keyword: string) {
     setFilesLoading(true);
@@ -171,6 +172,26 @@ export default function Home() {
     await loadData(statusFilter, query);
   }
 
+  async function createShare(fileId: string) {
+    const password = window.prompt("设置分享密码（可留空）", "") ?? "";
+    const expiresInput = window.prompt("有效期（小时，默认24）", "24") ?? "24";
+    const expiresInHours = Number(expiresInput) || 24;
+
+    const res = await fetch("/api/shares", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileId, password, expiresInHours, allowDownload: true }),
+    });
+    const data = await res.json();
+
+    if (res.ok && data?.share?.url) {
+      setLastShareUrl(data.share.url as string);
+      await navigator.clipboard.writeText(data.share.url as string).catch(() => undefined);
+    } else {
+      alert(data?.error ?? "创建分享失败");
+    }
+  }
+
   return (
     <main className="min-h-screen bg-gradient-to-b from-slate-100 via-white to-slate-100 px-4 py-6 md:px-8 md:py-10">
       <div className="mx-auto max-w-6xl space-y-6">
@@ -249,6 +270,7 @@ export default function Home() {
                           <Badge variant={file.status === "active" ? "secondary" : "outline"}>{file.status}</Badge>
                           <span className="text-sm text-slate-600">{formatSize(file.size)}</span>
                           <Button size="sm" variant="outline" onClick={() => void loadPreview(file.id)}><Eye className="mr-1 size-4" />预览</Button>
+                          <Button size="sm" variant="outline" onClick={() => void createShare(file.id)}><Link2 className="mr-1 size-4" />分享</Button>
                           {file.status === "active" ? (
                             <Button size="sm" variant="outline" onClick={() => void updateStatus(file.id, "trashed")}><Trash2 className="mr-1 size-4" />移入回收站</Button>
                           ) : (
@@ -266,6 +288,9 @@ export default function Home() {
 
         <section className="rounded-2xl border bg-white p-4 text-xs text-slate-500">
           <p className="flex items-center gap-2 font-medium text-slate-700"><Database className="size-4" /> 状态覆盖：loading / empty / error / success + trash/restore + preview metadata</p>
+          {lastShareUrl ? (
+            <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700">最近分享链接（已尝试自动复制）：{lastShareUrl}</p>
+          ) : null}
           {previewLoading ? (
             <p className="mt-2">正在加载预览信息...</p>
           ) : preview ? (
