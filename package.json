@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/start-with-readiness.mjs",
+    "db:migrate:deploy": "prisma migrate deploy",
     "lint": "eslint",
     "db:check": "node scripts/db-readiness.mjs"
   },

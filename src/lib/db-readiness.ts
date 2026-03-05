@@ -7,6 +7,8 @@ export type DbReadinessResult = {
   dbName: string | null;
   dbUser: string | null;
   latencyMs: number;
+  checkedAt: string;
+  errorCode?: string;
   message?: string;
 };
 
@@ -25,8 +27,11 @@ export async function checkDatabaseReadiness(): Promise<DbReadinessResult> {
       dbName: rows[0]?.current_database ?? null,
       dbUser: rows[0]?.current_user ?? null,
       latencyMs: Date.now() - startedAt,
+      checkedAt: new Date().toISOString(),
     };
   } catch (error) {
+    const unknownError = error as { code?: string; message?: string };
+
     return {
       ok: false,
       engine: "postgresql",
@@ -34,6 +39,8 @@ export async function checkDatabaseReadiness(): Promise<DbReadinessResult> {
       dbName: null,
       dbUser: null,
       latencyMs: Date.now() - startedAt,
+      checkedAt: new Date().toISOString(),
+      errorCode: unknownError?.code,
       message: error instanceof Error ? error.message : "数据库连接失败",
     };
   }
