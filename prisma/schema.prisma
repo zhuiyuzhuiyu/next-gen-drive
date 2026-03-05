@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 model User {
@@ -21,7 +21,7 @@ model File {
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   name        String
   mimeType    String
-  sizeBytes   Int
+  sizeBytes   BigInt   @db.BigInt
   s3Key       String?
   parentId    String?
   status      String   @default("active")
