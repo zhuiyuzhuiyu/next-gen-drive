@@ -93,6 +93,7 @@ export default function Home() {
   const [progress, setProgress] = useState(0);
   const [uploadState, setUploadState] = useState<UploadState | null>(null);
   const [lastShareUrl, setLastShareUrl] = useState<string | null>(null);
+  const [sharePwdDrafts, setSharePwdDrafts] = useState<Record<string, string>>({});
 
   async function loadData(filter: "active" | "trashed" | "all", keyword: string) {
     setFilesLoading(true);
@@ -178,19 +179,19 @@ export default function Home() {
   }
 
   async function createShare(fileId: string) {
-    const password = window.prompt("分享密码（可空）", "") ?? "";
-    const expiresInHours = Number(window.prompt("有效期（小时）", "24") ?? "24") || 24;
+    const password = sharePwdDrafts[fileId] ?? "";
 
     const res = await fetch("/api/shares", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fileId, password, expiresInHours, allowDownload: true }),
+      body: JSON.stringify({ fileId, password, expiresInHours: 24, allowDownload: true }),
     });
     const data = await res.json();
 
     if (res.ok && data?.share?.url) {
       setLastShareUrl(data.share.url as string);
       await navigator.clipboard.writeText(data.share.url as string).catch(() => undefined);
+      setSharePwdDrafts((prev) => ({ ...prev, [fileId]: "" }));
       await loadData(statusFilter, query);
     }
   }
@@ -345,6 +346,12 @@ export default function Home() {
                           <td className="px-3 py-2 text-right">
                             <div className="flex justify-end gap-2">
                               <Button size="sm" variant="outline" onClick={() => void loadPreview(file.id)}><Eye className="mr-1 size-4" />预览</Button>
+                              <input
+                                value={sharePwdDrafts[file.id] ?? ""}
+                                onChange={(e) => setSharePwdDrafts((prev) => ({ ...prev, [file.id]: e.target.value }))}
+                                placeholder="分享密码(可空)"
+                                className="h-8 w-28 rounded-md border px-2 text-xs"
+                              />
                               <Button size="sm" variant="outline" onClick={() => void createShare(file.id)}><Link2 className="mr-1 size-4" />分享</Button>
                               <a href={`/api/files/${file.id}/download`} className="inline-flex items-center rounded-md border px-3 py-1 text-xs">下载</a>
                               {file.status === "active" ? (
@@ -405,14 +412,9 @@ export default function Home() {
                       <a className="truncate text-blue-600" href={item.url} target="_blank">{item.url}</a>
                       <div className="flex flex-wrap gap-1">
                         <Button size="sm" variant="outline" onClick={() => void updateShare(item.token, { allowDownload: !item.allowDownload })}>{item.allowDownload ? "禁下" : "可下"}</Button>
-                        <Button size="sm" variant="outline" onClick={() => {
-                          const hours = window.prompt("新的有效期（小时，0=永久）", "24") ?? "24";
-                          void updateShare(item.token, { expiresInHours: Number(hours) });
-                        }}>改时效</Button>
-                        <Button size="sm" variant="outline" onClick={() => {
-                          const pwd = window.prompt("新密码（留空=清除）", "") ?? "";
-                          void updateShare(item.token, { password: pwd });
-                        }}>改密码</Button>
+                        <Button size="sm" variant="outline" onClick={() => void updateShare(item.token, { expiresInHours: 24 })}>续24h</Button>
+                        <Button size="sm" variant="outline" onClick={() => void updateShare(item.token, { expiresInHours: 0 })}>永久</Button>
+                        <Button size="sm" variant="outline" onClick={() => void updateShare(item.token, { password: "" })}>清密码</Button>
                         {item.isActive ? <Button size="sm" variant="outline" onClick={() => void revokeShare(item.token)}>停用</Button> : <Badge variant="outline">已停用</Badge>}
                       </div>
                     </div>
