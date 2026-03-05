@@ -239,21 +239,25 @@ export default function Home() {
 
           <div className="grid gap-3 lg:grid-cols-3">
             <Card className="bg-white/90">
-              <CardHeader className="pb-2"><CardTitle className="text-base">快捷操作</CardTitle><CardDescription>高频动作直达</CardDescription></CardHeader>
-              <CardContent className="flex flex-wrap gap-2">
-                <Button size="sm">新建文件夹</Button>
-                <Button size="sm" variant="outline">批量上传</Button>
-                <Button size="sm" variant="outline">最近恢复</Button>
+              <CardHeader className="pb-2"><CardTitle className="text-base">上传会话状态</CardTitle><CardDescription>实时可用，不放无效按钮</CardDescription></CardHeader>
+              <CardContent className="space-y-1 text-sm text-slate-600">
+                {uploadState ? (
+                  <>
+                    <p>会话：{uploadState.id}</p>
+                    <p>状态：{uploadState.status}</p>
+                    <p>进度：{uploadState.uploadedChunks}/{uploadState.totalChunks}</p>
+                  </>
+                ) : (
+                  <p>当前暂无上传任务。</p>
+                )}
               </CardContent>
             </Card>
             <Card className="bg-white/90 lg:col-span-2">
-              <CardHeader className="pb-2"><CardTitle className="text-base">活跃趋势</CardTitle><CardDescription>最近 7 天（占位图）</CardDescription></CardHeader>
-              <CardContent>
-                <div className="grid h-20 grid-cols-7 items-end gap-2 rounded-lg bg-gradient-to-r from-indigo-50 to-sky-50 p-2">
-                  {[38, 52, 41, 69, 58, 74, 63].map((v, i) => (
-                    <div key={i} className="rounded bg-gradient-to-t from-indigo-500 to-sky-400" style={{ height: `${v}%` }} />
-                  ))}
-                </div>
+              <CardHeader className="pb-2"><CardTitle className="text-base">分享风险监控</CardTitle><CardDescription>只显示有决策价值的数据</CardDescription></CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <p>活跃分享：{shares.filter((s) => s.isActive).length} 条</p>
+                <p>24h内到期：{shares.filter((s) => s.expiresAt && new Date(s.expiresAt).getTime() - Date.now() < 24 * 3600 * 1000).length} 条</p>
+                <p>存在失败尝试：{shares.filter((s) => s.failedAttempts > 0).length} 条</p>
               </CardContent>
             </Card>
           </div>
