@@ -341,6 +341,7 @@ export default function Home() {
                             <div className="flex justify-end gap-2">
                               <Button size="sm" variant="outline" onClick={() => void loadPreview(file.id)}><Eye className="mr-1 size-4" />预览</Button>
                               <Button size="sm" variant="outline" onClick={() => void createShare(file.id)}><Link2 className="mr-1 size-4" />分享</Button>
+                              <a href={`/api/files/${file.id}/download`} className="inline-flex items-center rounded-md border px-3 py-1 text-xs">下载</a>
                               {file.status === "active" ? (
                                 <Button size="sm" variant="outline" onClick={() => void updateStatus(file.id, "trashed")}><Trash2 className="mr-1 size-4" />回收站</Button>
                               ) : (
