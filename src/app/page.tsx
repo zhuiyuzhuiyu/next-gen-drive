@@ -94,6 +94,10 @@ export default function Home() {
   const [uploadState, setUploadState] = useState<UploadState | null>(null);
   const [lastShareUrl, setLastShareUrl] = useState<string | null>(null);
   const [sharePwdDrafts, setSharePwdDrafts] = useState<Record<string, string>>({});
+  const [editingShareToken, setEditingShareToken] = useState<string | null>(null);
+  const [editAllowDownload, setEditAllowDownload] = useState(true);
+  const [editExpireHours, setEditExpireHours] = useState("24");
+  const [editPassword, setEditPassword] = useState("");
 
   async function loadData(filter: "active" | "trashed" | "all", keyword: string) {
     setFilesLoading(true);
@@ -207,6 +211,25 @@ export default function Home() {
 
   async function revokeShare(token: string) {
     await updateShare(token, { isActive: false });
+  }
+
+  function openShareEditor(token: string) {
+    const target = shares.find((item) => item.token === token);
+    if (!target) return;
+    setEditingShareToken(token);
+    setEditAllowDownload(target.allowDownload);
+    setEditExpireHours("24");
+    setEditPassword("");
+  }
+
+  async function saveShareEditor() {
+    if (!editingShareToken) return;
+    await updateShare(editingShareToken, {
+      allowDownload: editAllowDownload,
+      expiresInHours: Number(editExpireHours),
+      password: editPassword,
+    });
+    setEditingShareToken(null);
   }
 
   async function bulkMove(status: "active" | "trashed") {
@@ -411,6 +434,7 @@ export default function Home() {
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                       <a className="truncate text-blue-600" href={item.url} target="_blank">{item.url}</a>
                       <div className="flex flex-wrap gap-1">
+                        <Button size="sm" variant="outline" onClick={() => void openShareEditor(item.token)}>编辑</Button>
                         <Button size="sm" variant="outline" onClick={() => void updateShare(item.token, { allowDownload: !item.allowDownload })}>{item.allowDownload ? "禁下" : "可下"}</Button>
                         <Button size="sm" variant="outline" onClick={() => void updateShare(item.token, { expiresInHours: 24 })}>续24h</Button>
                         <Button size="sm" variant="outline" onClick={() => void updateShare(item.token, { expiresInHours: 0 })}>永久</Button>
@@ -424,6 +448,31 @@ export default function Home() {
               </CardContent>
             </Card>
           </div>
+
+          {editingShareToken ? (
+            <div className="fixed right-4 top-20 z-20 w-80 rounded-2xl border border-indigo-200 bg-white p-4 shadow-2xl">
+              <p className="text-sm font-semibold">编辑分享配置</p>
+              <p className="mt-1 text-xs text-slate-500">Token: {editingShareToken}</p>
+              <div className="mt-3 space-y-3 text-sm">
+                <label className="flex items-center justify-between">
+                  <span>允许下载</span>
+                  <input type="checkbox" checked={editAllowDownload} onChange={(e) => setEditAllowDownload(e.target.checked)} />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs text-slate-500">有效期（小时，0=永久）</span>
+                  <Input value={editExpireHours} onChange={(e) => setEditExpireHours(e.target.value)} />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs text-slate-500">新密码（留空=清除）</span>
+                  <Input value={editPassword} onChange={(e) => setEditPassword(e.target.value)} />
+                </label>
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => void saveShareEditor()}>保存</Button>
+                  <Button size="sm" variant="outline" onClick={() => setEditingShareToken(null)}>取消</Button>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </section>
       </div>
     </main>
