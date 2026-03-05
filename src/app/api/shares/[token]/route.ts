@@ -86,6 +86,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       access: {
         token: share.token,
         allowDownload: share.allowDownload,
+        expiresAt: share.expiresAt,
       },
       file: {
         id: share.file.id,
