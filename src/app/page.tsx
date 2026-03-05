@@ -288,9 +288,9 @@ export default function Home() {
         <aside className="rounded-2xl border border-indigo-100 bg-white/90 p-3 shadow-sm">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">文件分区</p>
           <div className="space-y-2">
-            <Button className="w-full justify-start" variant={statusFilter === "active" ? "default" : "ghost"} onClick={() => setStatusFilter("active")}><FolderTree className="mr-2 size-4" />我的文件</Button>
-            <Button className="w-full justify-start" variant={statusFilter === "trashed" ? "default" : "ghost"} onClick={() => setStatusFilter("trashed")}><Trash2 className="mr-2 size-4" />回收站</Button>
-            <Button className="w-full justify-start" variant={statusFilter === "all" ? "default" : "ghost"} onClick={() => setStatusFilter("all")}><Database className="mr-2 size-4" />全部文件</Button>
+            <Button className="w-full justify-start" variant={statusFilter === "active" ? "default" : "ghost"} onMouseDown={(e) => e.preventDefault()} onClick={() => setStatusFilter("active")}><FolderTree className="mr-2 size-4" />我的文件</Button>
+            <Button className="w-full justify-start" variant={statusFilter === "trashed" ? "default" : "ghost"} onMouseDown={(e) => e.preventDefault()} onClick={() => setStatusFilter("trashed")}><Trash2 className="mr-2 size-4" />回收站</Button>
+            <Button className="w-full justify-start" variant={statusFilter === "all" ? "default" : "ghost"} onMouseDown={(e) => e.preventDefault()} onClick={() => setStatusFilter("all")}><Database className="mr-2 size-4" />全部文件</Button>
           </div>
 
           <div className="mt-6 space-y-3 text-xs text-slate-500">
@@ -351,8 +351,8 @@ export default function Home() {
               {uploading ? <Progress value={progress} /> : null}
               {uploadState ? <CardDescription>上传会话：{uploadState.id} · {uploadState.uploadedChunks}/{uploadState.totalChunks}</CardDescription> : null}
             </CardHeader>
-            <CardContent>
-              {filesLoading ? <div className="h-32 animate-pulse rounded-xl bg-slate-100" /> : null}
+            <CardContent className="min-h-[460px]">
+              {filesLoading ? <div className="h-[420px] animate-pulse rounded-xl bg-slate-100" /> : null}
               {filesError ? <p className="flex items-center gap-2 text-sm text-red-600"><AlertTriangle className="size-4" />{filesError}</p> : null}
               {!filesLoading && !filesError ? (
                 <div className="overflow-hidden rounded-xl border">
