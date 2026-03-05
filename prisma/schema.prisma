@@ -1,6 +1,5 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -11,21 +10,25 @@ model User {
   id        String   @id @default(cuid())
   email     String   @unique
   name      String?
-  files     File[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  files     File[]
 }
 
 model File {
-  id        String   @id @default(cuid())
-  name      String
-  path      String   @unique
-  size      Int
-  mimeType  String?
-  ownerId   String
-  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  mimeType    String
+  sizeBytes   Int
+  s3Key       String?
+  parentId    String?
+  status      String   @default("active")
+  contentHash String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  @@index([ownerId])
+  @@index([ownerId, parentId])
+  @@index([status])
 }
