@@ -5,6 +5,8 @@ export async function GET(request: NextRequest) {
   try {
     const status = request.nextUrl.searchParams.get("status") ?? "active";
     const q = request.nextUrl.searchParams.get("q")?.trim();
+    const page = Math.max(1, Number(request.nextUrl.searchParams.get("page") ?? "1"));
+    const pageSize = Math.min(100, Math.max(10, Number(request.nextUrl.searchParams.get("pageSize") ?? "20")));
 
     const where: {
       status?: string;
@@ -22,20 +24,25 @@ export async function GET(request: NextRequest) {
       };
     }
 
-    const rows = await db.file.findMany({
-      where,
-      orderBy: { updatedAt: "desc" },
-      select: {
-        id: true,
-        name: true,
-        sizeBytes: true,
-        mimeType: true,
-        createdAt: true,
-        updatedAt: true,
-        parentId: true,
-        status: true,
-      },
-    });
+    const [rows, total] = await Promise.all([
+      db.file.findMany({
+        where,
+        orderBy: { updatedAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          name: true,
+          sizeBytes: true,
+          mimeType: true,
+          createdAt: true,
+          updatedAt: true,
+          parentId: true,
+          status: true,
+        },
+      }),
+      db.file.count({ where }),
+    ]);
 
     const files = rows.map((item) => ({
       id: item.id,
@@ -47,7 +54,16 @@ export async function GET(request: NextRequest) {
       updatedAt: item.updatedAt.toISOString().slice(0, 10),
     }));
 
-    return NextResponse.json({ files, source: "postgresql" });
+    return NextResponse.json({
+      files,
+      source: "postgresql",
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      },
+    });
   } catch (error) {
     return NextResponse.json(
       {

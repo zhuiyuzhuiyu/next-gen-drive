@@ -68,6 +68,8 @@ type ShareItem = {
   file: { id: string; name: string };
 };
 
+type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
+
 function formatSize(size: number) {
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
@@ -80,6 +82,8 @@ export default function Home() {
   const [shares, setShares] = useState<ShareItem[]>([]);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [preview, setPreview] = useState<PreviewData | null>(null);
+  const [pagination, setPagination] = useState<Pagination>({ page: 1, pageSize: 20, total: 0, totalPages: 1 });
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"active" | "trashed" | "all">("active");
@@ -101,12 +105,14 @@ export default function Home() {
   const [saveBusy, setSaveBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  async function loadData(filter: "active" | "trashed" | "all", keyword: string) {
+  async function loadData(filter: "active" | "trashed" | "all", keyword: string, page = currentPage) {
     setFilesLoading(true);
     setFilesError(null);
     try {
       const search = new URLSearchParams({ status: filter });
       if (keyword.trim()) search.set("q", keyword.trim());
+      search.set("page", String(page));
+      search.set("pageSize", String(pagination.pageSize));
 
       const [filesRes, summaryRes, sharesRes] = await Promise.all([
         fetch(`/api/files?${search.toString()}`),
@@ -118,6 +124,9 @@ export default function Home() {
 
       const filesData = await filesRes.json();
       setFiles(filesData.files ?? []);
+      if (filesData.pagination) {
+        setPagination(filesData.pagination as Pagination);
+      }
 
       if (summaryRes.ok) {
         const summaryData = await summaryRes.json();
@@ -134,9 +143,10 @@ export default function Home() {
     }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    void loadData(statusFilter, query);
-  }, [statusFilter, query]);
+    void loadData(statusFilter, query, currentPage);
+  }, [statusFilter, query, currentPage]);
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -288,9 +298,9 @@ export default function Home() {
         <aside className="rounded-2xl border border-indigo-100 bg-white/90 p-3 shadow-sm">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">文件分区</p>
           <div className="space-y-2">
-            <Button className="w-full justify-start" variant={statusFilter === "active" ? "default" : "ghost"} onMouseDown={(e) => e.preventDefault()} onClick={() => setStatusFilter("active")}><FolderTree className="mr-2 size-4" />我的文件</Button>
-            <Button className="w-full justify-start" variant={statusFilter === "trashed" ? "default" : "ghost"} onMouseDown={(e) => e.preventDefault()} onClick={() => setStatusFilter("trashed")}><Trash2 className="mr-2 size-4" />回收站</Button>
-            <Button className="w-full justify-start" variant={statusFilter === "all" ? "default" : "ghost"} onMouseDown={(e) => e.preventDefault()} onClick={() => setStatusFilter("all")}><Database className="mr-2 size-4" />全部文件</Button>
+            <Button className="w-full justify-start" variant={statusFilter === "active" ? "default" : "ghost"} onMouseDown={(e) => e.preventDefault()} onClick={() => { setStatusFilter("active"); setCurrentPage(1); }}><FolderTree className="mr-2 size-4" />我的文件</Button>
+            <Button className="w-full justify-start" variant={statusFilter === "trashed" ? "default" : "ghost"} onMouseDown={(e) => e.preventDefault()} onClick={() => { setStatusFilter("trashed"); setCurrentPage(1); }}><Trash2 className="mr-2 size-4" />回收站</Button>
+            <Button className="w-full justify-start" variant={statusFilter === "all" ? "default" : "ghost"} onMouseDown={(e) => e.preventDefault()} onClick={() => { setStatusFilter("all"); setCurrentPage(1); }}><Database className="mr-2 size-4" />全部文件</Button>
           </div>
 
           <div className="mt-6 space-y-3 text-xs text-slate-500">
@@ -413,6 +423,14 @@ export default function Home() {
                   </table>
                 </div>
               ) : null}
+
+              <div className="mt-3 flex items-center justify-between text-xs text-slate-600">
+                <p>第 {pagination.page}/{pagination.totalPages} 页 · 共 {pagination.total} 条</p>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}>上一页</Button>
+                  <Button size="sm" variant="outline" disabled={currentPage >= pagination.totalPages} onClick={() => setCurrentPage((p) => Math.min(pagination.totalPages, p + 1))}>下一页</Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
