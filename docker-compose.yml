@@ -6,8 +6,8 @@ services:
     container_name: next-gen-drive-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: nextgen
+      POSTGRES_PASSWORD: nextgenpass
       POSTGRES_DB: next_gen_drive
     ports:
       - "5432:5432"
