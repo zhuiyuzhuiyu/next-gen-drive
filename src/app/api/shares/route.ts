@@ -6,6 +6,42 @@ function hashPassword(input: string) {
   return createHash("sha256").update(input).digest("hex");
 }
 
+export async function GET(request: NextRequest) {
+  try {
+    const fileId = request.nextUrl.searchParams.get("fileId") ?? undefined;
+
+    const shares = await db.share.findMany({
+      where: fileId ? { fileId } : undefined,
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        token: true,
+        expiresAt: true,
+        allowDownload: true,
+        isActive: true,
+        createdAt: true,
+        file: { select: { id: true, name: true } },
+      },
+    });
+
+    return NextResponse.json({
+      shares: shares.map((item) => ({
+        ...item,
+        url: `/s/${item.token}`,
+      })),
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error: "list_shares_failed",
+        message: error instanceof Error ? error.message : "list shares failed",
+      },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const payload = await request.json();

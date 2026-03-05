@@ -45,6 +45,16 @@ type PreviewData = {
   updatedAt: string;
 };
 
+type ShareItem = {
+  id: string;
+  token: string;
+  url: string;
+  isActive: boolean;
+  allowDownload: boolean;
+  expiresAt: string | null;
+  file: { id: string; name: string };
+};
+
 function formatSize(size: number) {
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
@@ -65,6 +75,7 @@ export default function Home() {
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [lastShareUrl, setLastShareUrl] = useState<string | null>(null);
+  const [shares, setShares] = useState<ShareItem[]>([]);
 
   async function loadData(filter: "active" | "trashed" | "all", keyword: string) {
     setFilesLoading(true);
@@ -74,9 +85,10 @@ export default function Home() {
       const search = new URLSearchParams({ status: filter });
       if (keyword.trim()) search.set("q", keyword.trim());
 
-      const [filesRes, summaryRes] = await Promise.all([
+      const [filesRes, summaryRes, sharesRes] = await Promise.all([
         fetch(`/api/files?${search.toString()}`),
         fetch("/api/dashboard/summary"),
+        fetch("/api/shares"),
       ]);
 
       if (!filesRes.ok) {
@@ -89,6 +101,11 @@ export default function Home() {
       if (summaryRes.ok) {
         const summaryData = await summaryRes.json();
         setSummary(summaryData.summary ?? null);
+      }
+
+      if (sharesRes.ok) {
+        const shareData = await sharesRes.json();
+        setShares(shareData.shares ?? []);
       }
     } catch (error) {
       setFilesError(error instanceof Error ? error.message : "加载失败");
@@ -187,9 +204,19 @@ export default function Home() {
     if (res.ok && data?.share?.url) {
       setLastShareUrl(data.share.url as string);
       await navigator.clipboard.writeText(data.share.url as string).catch(() => undefined);
+      await loadData(statusFilter, query);
     } else {
       alert(data?.error ?? "创建分享失败");
     }
+  }
+
+  async function revokeShare(token: string) {
+    await fetch(`/api/shares/${token}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: false }),
+    });
+    await loadData(statusFilter, query);
   }
 
   return (
@@ -304,6 +331,28 @@ export default function Home() {
           ) : (
             <p className="mt-2">点击文件「预览」查看预览元数据。</p>
           )}
+
+          <div className="mt-4 space-y-2">
+            <p className="font-medium text-slate-700">最近分享记录</p>
+            {shares.length === 0 ? (
+              <p>暂无分享记录</p>
+            ) : (
+              <div className="space-y-2">
+                {shares.slice(0, 5).map((item) => (
+                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-slate-50 px-3 py-2">
+                    <div>
+                      <p className="text-slate-800">{item.file.name}</p>
+                      <p className="text-xs text-slate-500">{item.url} · {item.isActive ? "生效中" : "已停用"}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="outline" onClick={() => window.open(item.url, "_blank")}>访问</Button>
+                      {item.isActive ? <Button size="sm" variant="outline" onClick={() => void revokeShare(item.token)}>停用</Button> : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
       </div>
     </main>

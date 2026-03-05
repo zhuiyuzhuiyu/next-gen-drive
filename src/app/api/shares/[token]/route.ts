@@ -73,3 +73,27 @@ export async function POST(request: NextRequest, { params }: Params) {
     );
   }
 }
+
+export async function PATCH(request: NextRequest, { params }: Params) {
+  try {
+    const { token } = await params;
+    const payload = await request.json();
+    const isActive = Boolean(payload?.isActive);
+
+    const updated = await db.share.update({
+      where: { token },
+      data: { isActive },
+      select: { token: true, isActive: true, updatedAt: true },
+    });
+
+    return NextResponse.json({ share: updated });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error: "share_update_failed",
+        message: error instanceof Error ? error.message : "share update failed",
+      },
+      { status: 500 }
+    );
+  }
+}

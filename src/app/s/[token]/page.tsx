@@ -1,0 +1,95 @@
+"use client";
+
+import { useState } from "react";
+import { useParams } from "next/navigation";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+type AccessResult = {
+  file: {
+    id: string;
+    name: string;
+    mimeType: string;
+    sizeBytes: number;
+    updatedAt: string;
+  };
+  access: {
+    token: string;
+    allowDownload: boolean;
+  };
+  note: string;
+};
+
+function formatSize(size: number) {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  if (size < 1024 * 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`;
+  return `${(size / 1024 / 1024 / 1024).toFixed(1)} GB`;
+}
+
+export default function SharePage() {
+  const params = useParams<{ token: string }>();
+  const token = params?.token;
+
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<AccessResult | null>(null);
+
+  async function verifyAccess() {
+    if (!token) return;
+    setLoading(true);
+    setError(null);
+
+    const res = await fetch(`/api/shares/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data?.error ?? "访问失败");
+      setResult(null);
+      setLoading(false);
+      return;
+    }
+
+    setResult(data as AccessResult);
+    setLoading(false);
+  }
+
+  return (
+    <main className="mx-auto min-h-screen max-w-xl px-4 py-12">
+      <Card className="rounded-2xl">
+        <CardHeader>
+          <CardTitle>Next-Gen 分享访问</CardTitle>
+          <CardDescription>输入分享密码后查看文件信息（首版）</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Input
+            type="password"
+            placeholder="分享密码（无密码可留空）"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Button onClick={() => void verifyAccess()} disabled={loading}>
+            {loading ? "校验中..." : "访问分享"}
+          </Button>
+
+          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+
+          {result ? (
+            <div className="rounded-xl border bg-slate-50 p-3 text-sm">
+              <p className="font-medium">{result.file.name}</p>
+              <p className="mt-1 text-slate-600">{result.file.mimeType} · {formatSize(result.file.sizeBytes)}</p>
+              <p className="text-slate-600">可下载：{result.access.allowDownload ? "是" : "否"}</p>
+              <p className="mt-2 text-xs text-slate-500">{result.note}</p>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
