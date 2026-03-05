@@ -19,6 +19,8 @@ type AccessResult = {
     token: string;
     allowDownload: boolean;
     expiresAt?: string | null;
+    accessCount?: number;
+    lastAccessAt?: string | null;
   };
   note: string;
 };
@@ -95,6 +97,8 @@ export default function SharePage() {
               <p className="mt-1 text-slate-600">{result.file.mimeType} · {formatSize(result.file.sizeBytes)}</p>
               <p className="text-slate-600">可下载：{result.access.allowDownload ? "是" : "否"}</p>
               {result.access.expiresAt ? <p className="text-slate-600">到期：{new Date(result.access.expiresAt).toLocaleString()}</p> : <p className="text-slate-600">到期：永久</p>}
+              <p className="text-slate-600">累计访问：{result.access.accessCount ?? 0} 次</p>
+              <p className="text-slate-600">最近访问：{result.access.lastAccessAt ? new Date(result.access.lastAccessAt).toLocaleString() : "首次访问"}</p>
               <p className="mt-2 text-xs text-slate-500">{result.note}</p>
 
               <div className="mt-3 flex flex-wrap gap-2">

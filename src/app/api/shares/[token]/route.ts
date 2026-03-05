@@ -72,13 +72,17 @@ export async function POST(request: NextRequest, { params }: Params) {
       }
     }
 
-    await db.share.update({
+    const updatedShare = await db.share.update({
       where: { id: share.id },
       data: {
         accessCount: { increment: 1 },
         failedAttempts: 0,
         lockedUntil: null,
         lastAccessAt: new Date(),
+      },
+      select: {
+        accessCount: true,
+        lastAccessAt: true,
       },
     });
 
@@ -87,6 +91,8 @@ export async function POST(request: NextRequest, { params }: Params) {
         token: share.token,
         allowDownload: share.allowDownload,
         expiresAt: share.expiresAt,
+        accessCount: updatedShare.accessCount,
+        lastAccessAt: updatedShare.lastAccessAt,
       },
       file: {
         id: share.file.id,

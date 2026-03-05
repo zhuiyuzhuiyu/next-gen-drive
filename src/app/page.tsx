@@ -98,6 +98,8 @@ export default function Home() {
   const [editAllowDownload, setEditAllowDownload] = useState(true);
   const [editExpireHours, setEditExpireHours] = useState("24");
   const [editPassword, setEditPassword] = useState("");
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   async function loadData(filter: "active" | "trashed" | "all", keyword: string) {
     setFilesLoading(true);
@@ -207,6 +209,7 @@ export default function Home() {
       body: JSON.stringify(payload),
     });
     await loadData(statusFilter, query);
+    setToast("分享配置已更新");
   }
 
   async function revokeShare(token: string) {
@@ -224,11 +227,19 @@ export default function Home() {
 
   async function saveShareEditor() {
     if (!editingShareToken) return;
+    const hours = Number(editExpireHours);
+    if (!Number.isFinite(hours) || hours < 0) {
+      setToast("有效期必须是大于等于0的数字");
+      return;
+    }
+
+    setSaveBusy(true);
     await updateShare(editingShareToken, {
       allowDownload: editAllowDownload,
-      expiresInHours: Number(editExpireHours),
+      expiresInHours: hours,
       password: editPassword,
     });
+    setSaveBusy(false);
     setEditingShareToken(null);
   }
 
@@ -236,6 +247,12 @@ export default function Home() {
     await Promise.all(selectedIds.map((id) => updateStatus(id, status, false)));
     setSelectedIds([]);
     await loadData(statusFilter, query);
+  }
+
+  async function disableRiskyShares() {
+    const risky = shares.filter((item) => item.failedAttempts > 0 || (item.expiresAt && new Date(item.expiresAt).getTime() - Date.now() < 6 * 3600 * 1000));
+    await Promise.all(risky.map((item) => updateShare(item.token, { isActive: false })));
+    setToast(`已停用 ${risky.length} 条风险分享`);
   }
 
   const displayedFiles = [...files].sort((a, b) => {
@@ -261,6 +278,12 @@ export default function Home() {
       </header>
 
       <div className="pointer-events-none fixed inset-0 -z-10 opacity-40 [background:radial-gradient(circle_at_20%_20%,#a5b4fc_0,transparent_36%),radial-gradient(circle_at_80%_10%,#67e8f9_0,transparent_32%),radial-gradient(circle_at_80%_80%,#c4b5fd_0,transparent_30%)]" />
+      {toast ? (
+        <div className="mx-auto mt-3 max-w-7xl rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-700">
+          {toast}
+          <button className="ml-3 text-emerald-900 underline" onClick={() => setToast(null)}>关闭</button>
+        </div>
+      ) : null}
       <div className="mx-auto grid max-w-7xl gap-4 px-4 py-4 lg:grid-cols-[220px_1fr]">
         <aside className="rounded-2xl border border-indigo-100 bg-white/90 p-3 shadow-sm">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">文件分区</p>
@@ -423,8 +446,13 @@ export default function Home() {
 
             <Card>
               <CardHeader>
-                <CardTitle>分享管理</CardTitle>
-                <CardDescription>访问量/失败次数/停用管理</CardDescription>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>分享管理</CardTitle>
+                    <CardDescription>访问量/失败次数/停用管理</CardDescription>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => void disableRiskyShares()}>一键停用风险分享</Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-2">
                 {shares.slice(0, 5).map((item) => (
@@ -467,7 +495,7 @@ export default function Home() {
                   <Input value={editPassword} onChange={(e) => setEditPassword(e.target.value)} />
                 </label>
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={() => void saveShareEditor()}>保存</Button>
+                  <Button size="sm" onClick={() => void saveShareEditor()} disabled={saveBusy}>{saveBusy ? "保存中..." : "保存"}</Button>
                   <Button size="sm" variant="outline" onClick={() => setEditingShareToken(null)}>取消</Button>
                 </div>
               </div>
