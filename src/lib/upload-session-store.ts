@@ -30,12 +30,13 @@ function getStore() {
 
 export function createSession(fileName: string, fileSize: number, chunkSize = 5 * 1024 * 1024) {
   const id = crypto.randomUUID();
-  const totalChunks = Math.max(1, Math.ceil(fileSize / chunkSize));
+  const normalizedChunkSize = Number.isFinite(chunkSize) && chunkSize > 0 ? chunkSize : 5 * 1024 * 1024;
+  const totalChunks = Math.max(1, Math.ceil(fileSize / normalizedChunkSize));
   const session: UploadSession = {
     id,
     fileName,
     fileSize,
-    chunkSize,
+    chunkSize: normalizedChunkSize,
     totalChunks,
     uploadedChunks: 0,
     status: "initialized",
