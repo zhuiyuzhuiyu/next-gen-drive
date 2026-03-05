@@ -8,6 +8,9 @@ function hashPassword(input: string) {
   return createHash("sha256").update(input).digest("hex");
 }
 
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCK_MINUTES = 10;
+
 export async function POST(request: NextRequest, { params }: Params) {
   try {
     const { token } = await params;
@@ -23,6 +26,8 @@ export async function POST(request: NextRequest, { params }: Params) {
         expiresAt: true,
         allowDownload: true,
         isActive: true,
+        failedAttempts: true,
+        lockedUntil: true,
         file: {
           select: {
             id: true,
@@ -43,11 +48,39 @@ export async function POST(request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: "share_expired" }, { status: 410 });
     }
 
+    if (share.lockedUntil && share.lockedUntil.getTime() > Date.now()) {
+      return NextResponse.json({ error: "share_locked_temporarily" }, { status: 423 });
+    }
+
     if (share.passwordHash) {
       if (!password || hashPassword(password) !== share.passwordHash) {
-        return NextResponse.json({ error: "invalid_password" }, { status: 403 });
+        const failedAttempts = share.failedAttempts + 1;
+        const shouldLock = failedAttempts >= MAX_FAILED_ATTEMPTS;
+
+        await db.share.update({
+          where: { id: share.id },
+          data: {
+            failedAttempts,
+            lockedUntil: shouldLock ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000) : null,
+          },
+        });
+
+        return NextResponse.json({
+          error: shouldLock ? "share_locked_temporarily" : "invalid_password",
+          remainingAttempts: Math.max(0, MAX_FAILED_ATTEMPTS - failedAttempts),
+        }, { status: shouldLock ? 423 : 403 });
       }
     }
+
+    await db.share.update({
+      where: { id: share.id },
+      data: {
+        accessCount: { increment: 1 },
+        failedAttempts: 0,
+        lockedUntil: null,
+        lastAccessAt: new Date(),
+      },
+    });
 
     return NextResponse.json({
       access: {
@@ -61,7 +94,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         sizeBytes: Number(share.file.sizeBytes),
         updatedAt: share.file.updatedAt,
       },
-      note: "首版分享鉴权已打通，下一步接入真实下载/预览流。",
+      note: "分享鉴权已启用访问计数与失败锁定策略。",
     });
   } catch (error) {
     return NextResponse.json(

@@ -44,6 +44,10 @@ model Share {
   expiresAt      DateTime?
   allowDownload  Boolean  @default(true)
   isActive       Boolean  @default(true)
+  accessCount    Int      @default(0)
+  failedAttempts Int      @default(0)
+  lastAccessAt   DateTime?
+  lockedUntil    DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

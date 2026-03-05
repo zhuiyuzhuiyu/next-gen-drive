@@ -1,7 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CloudUpload, Database, Eye, HardDriveDownload, Link2, Search, Trash2, RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Clock3,
+  Database,
+  Eye,
+  FolderTree,
+  HardDrive,
+  Link2,
+  Search,
+  Shield,
+  Trash2,
+  RotateCcw,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,7 +42,6 @@ type UploadState = {
   status: "initialized" | "uploading" | "completed";
   uploadedChunks: number;
   totalChunks: number;
-  steps: Array<{ at: string; message: string }>;
 };
 
 type PreviewData = {
@@ -39,10 +50,8 @@ type PreviewData = {
   mimeType: string;
   sizeBytes: number;
   previewType: string;
-  canPreview: boolean;
   source: string;
   note: string;
-  updatedAt: string;
 };
 
 type ShareItem = {
@@ -51,6 +60,9 @@ type ShareItem = {
   url: string;
   isActive: boolean;
   allowDownload: boolean;
+  accessCount: number;
+  failedAttempts: number;
+  lastAccessAt: string | null;
   expiresAt: string | null;
   file: { id: string; name: string };
 };
@@ -64,23 +76,23 @@ function formatSize(size: number) {
 
 export default function Home() {
   const [files, setFiles] = useState<DriveFile[]>([]);
-  const [filesLoading, setFilesLoading] = useState(true);
-  const [filesError, setFilesError] = useState<string | null>(null);
+  const [shares, setShares] = useState<ShareItem[]>([]);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [preview, setPreview] = useState<PreviewData | null>(null);
+
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"active" | "trashed" | "all">("active");
+  const [filesLoading, setFilesLoading] = useState(true);
+  const [filesError, setFilesError] = useState<string | null>(null);
+
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadState, setUploadState] = useState<UploadState | null>(null);
-  const [preview, setPreview] = useState<PreviewData | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
   const [lastShareUrl, setLastShareUrl] = useState<string | null>(null);
-  const [shares, setShares] = useState<ShareItem[]>([]);
 
   async function loadData(filter: "active" | "trashed" | "all", keyword: string) {
     setFilesLoading(true);
     setFilesError(null);
-
     try {
       const search = new URLSearchParams({ status: filter });
       if (keyword.trim()) search.set("q", keyword.trim());
@@ -91,9 +103,7 @@ export default function Home() {
         fetch("/api/shares"),
       ]);
 
-      if (!filesRes.ok) {
-        throw new Error("文件列表拉取失败");
-      }
+      if (!filesRes.ok) throw new Error("文件加载失败");
 
       const filesData = await filesRes.json();
       setFiles(filesData.files ?? []);
@@ -102,7 +112,6 @@ export default function Home() {
         const summaryData = await summaryRes.json();
         setSummary(summaryData.summary ?? null);
       }
-
       if (sharesRes.ok) {
         const shareData = await sharesRes.json();
         setShares(shareData.shares ?? []);
@@ -118,52 +127,33 @@ export default function Home() {
     void loadData(statusFilter, query);
   }, [statusFilter, query]);
 
-  const filtered = useMemo(() => files, [files]);
-
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-
     setUploading(true);
-    setProgress(0);
 
     const initRes = await fetch("/api/uploads/init", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fileName: file.name, fileSize: file.size }),
     });
-
-    const initData = await initRes.json();
-    const session = initData?.session as UploadState;
-    if (!session?.id) {
-      setUploading(false);
-      return;
-    }
+    const init = await initRes.json();
+    const session = init?.session as UploadState;
+    if (!session?.id) return;
 
     setUploadState(session);
-
     for (let i = 0; i < session.totalChunks; i += 1) {
       const chunkRes = await fetch(`/api/uploads/${session.id}/chunk`, { method: "POST" });
-      const chunkData = await chunkRes.json();
-      const latest = chunkData?.session as UploadState;
+      const chunk = await chunkRes.json();
+      const latest = chunk?.session as UploadState;
       if (!latest) break;
       setUploadState(latest);
       setProgress(Math.round((latest.uploadedChunks / latest.totalChunks) * 100));
-      await new Promise((resolve) => setTimeout(resolve, 120));
     }
 
-    const completeRes = await fetch(`/api/uploads/${session.id}/complete`, { method: "POST" });
-    const completeData = await completeRes.json();
-    const done = completeData?.session as UploadState;
-    if (done) {
-      setUploadState(done);
-      setProgress(100);
-    }
-
-    setTimeout(() => {
-      setUploading(false);
-      void loadData(statusFilter, query);
-    }, 300);
+    await fetch(`/api/uploads/${session.id}/complete`, { method: "POST" });
+    setUploading(false);
+    await loadData(statusFilter, query);
   }
 
   async function updateStatus(fileId: string, status: "active" | "trashed") {
@@ -176,23 +166,14 @@ export default function Home() {
   }
 
   async function loadPreview(fileId: string) {
-    setPreviewLoading(true);
-    setPreview(null);
     const res = await fetch(`/api/files/${fileId}/preview`);
     const data = await res.json();
     setPreview(data.preview ?? null);
-    setPreviewLoading(false);
-  }
-
-  async function onSearchSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    await loadData(statusFilter, query);
   }
 
   async function createShare(fileId: string) {
-    const password = window.prompt("设置分享密码（可留空）", "") ?? "";
-    const expiresInput = window.prompt("有效期（小时，默认24）", "24") ?? "24";
-    const expiresInHours = Number(expiresInput) || 24;
+    const password = window.prompt("分享密码（可空）", "") ?? "";
+    const expiresInHours = Number(window.prompt("有效期（小时）", "24") ?? "24") || 24;
 
     const res = await fetch("/api/shares", {
       method: "POST",
@@ -205,8 +186,6 @@ export default function Home() {
       setLastShareUrl(data.share.url as string);
       await navigator.clipboard.writeText(data.share.url as string).catch(() => undefined);
       await loadData(statusFilter, query);
-    } else {
-      alert(data?.error ?? "创建分享失败");
     }
   }
 
@@ -220,138 +199,137 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-100 via-white to-slate-100 px-4 py-6 md:px-8 md:py-10">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <section className="rounded-3xl border border-slate-200/80 bg-white/80 p-6 shadow-sm backdrop-blur">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+    <main className="min-h-screen bg-slate-100 text-slate-900">
+      <header className="border-b bg-white/90 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-blue-600 p-2 text-white"><HardDrive className="size-4" /></div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.22em] text-slate-500">Next-Gen Drive · MVP 02</p>
-              <h1 className="text-3xl font-semibold tracking-tight text-slate-900">个人云盘工作台</h1>
-              <p className="mt-1 text-sm text-slate-600">上传、筛选、回收站、预览元数据全链路打通</p>
+              <p className="text-sm font-semibold">Next-Gen Drive</p>
+              <p className="text-xs text-slate-500">Personal Cloud · Pro UI</p>
             </div>
-            <Badge className="w-fit rounded-full bg-slate-900 px-3 py-1 text-white hover:bg-slate-900">持续迭代中</Badge>
           </div>
-        </section>
+          <Badge className="bg-slate-900 text-white">MVP Alpha</Badge>
+        </div>
+      </header>
 
-        <section className="grid gap-4 md:grid-cols-4">
-          <Card className="rounded-2xl"><CardHeader className="pb-2"><CardDescription>总文件数</CardDescription><CardTitle>{summary?.totalFiles ?? "--"}</CardTitle></CardHeader></Card>
-          <Card className="rounded-2xl"><CardHeader className="pb-2"><CardDescription>有效文件</CardDescription><CardTitle>{summary?.activeFiles ?? "--"}</CardTitle></CardHeader></Card>
-          <Card className="rounded-2xl"><CardHeader className="pb-2"><CardDescription>回收站</CardDescription><CardTitle>{summary?.trashFiles ?? "--"}</CardTitle></CardHeader></Card>
-          <Card className="rounded-2xl"><CardHeader className="pb-2"><CardDescription>已用空间</CardDescription><CardTitle>{summary ? formatSize(summary.totalSizeBytes) : "--"}</CardTitle></CardHeader></Card>
-        </section>
+      <div className="mx-auto grid max-w-7xl gap-4 px-4 py-4 lg:grid-cols-[220px_1fr]">
+        <aside className="rounded-2xl border bg-white p-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">文件分区</p>
+          <div className="space-y-2">
+            <Button className="w-full justify-start" variant={statusFilter === "active" ? "default" : "ghost"} onClick={() => setStatusFilter("active")}><FolderTree className="mr-2 size-4" />我的文件</Button>
+            <Button className="w-full justify-start" variant={statusFilter === "trashed" ? "default" : "ghost"} onClick={() => setStatusFilter("trashed")}><Trash2 className="mr-2 size-4" />回收站</Button>
+            <Button className="w-full justify-start" variant={statusFilter === "all" ? "default" : "ghost"} onClick={() => setStatusFilter("all")}><Database className="mr-2 size-4" />全部文件</Button>
+          </div>
 
-        <section className="grid gap-5 lg:grid-cols-5">
-          <Card className="rounded-2xl lg:col-span-2">
+          <div className="mt-6 space-y-3 text-xs text-slate-500">
+            <p className="flex items-center gap-2"><Shield className="size-4" /> 分享支持密码/时效/停用</p>
+            <p className="flex items-center gap-2"><Clock3 className="size-4" /> 错误密码超过 5 次自动锁定</p>
+          </div>
+        </aside>
+
+        <section className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-4">
+            <Card><CardHeader className="pb-2"><CardDescription>总文件</CardDescription><CardTitle>{summary?.totalFiles ?? "--"}</CardTitle></CardHeader></Card>
+            <Card><CardHeader className="pb-2"><CardDescription>有效</CardDescription><CardTitle>{summary?.activeFiles ?? "--"}</CardTitle></CardHeader></Card>
+            <Card><CardHeader className="pb-2"><CardDescription>回收站</CardDescription><CardTitle>{summary?.trashFiles ?? "--"}</CardTitle></CardHeader></Card>
+            <Card><CardHeader className="pb-2"><CardDescription>已用空间</CardDescription><CardTitle>{summary ? formatSize(summary.totalSizeBytes) : "--"}</CardTitle></CardHeader></Card>
+          </div>
+
+          <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base"><CloudUpload className="size-4" /> 上传中心</CardTitle>
-              <CardDescription>分片会话演示（Route Handlers）</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Input type="file" onChange={onUpload} />
-              {uploading && <Progress value={progress} />}
-              {uploadState ? (
-                <div className="rounded-xl border bg-slate-50 p-3 text-xs text-slate-600">
-                  <p>会话 {uploadState.id}</p>
-                  <p className="mt-1">状态 {uploadState.status} · {uploadState.uploadedChunks}/{uploadState.totalChunks}</p>
-                </div>
-              ) : <p className="rounded-xl border border-dashed p-4 text-xs text-slate-500">未开始上传，选择一个文件触发分片流程。</p>}
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-2xl lg:col-span-3">
-            <CardHeader className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-2 text-base"><HardDriveDownload className="size-4" /> 文件浏览</CardTitle>
-                <div className="flex gap-2">
-                  <Button size="sm" variant={statusFilter === "active" ? "default" : "outline"} onClick={() => setStatusFilter("active")}>有效文件</Button>
-                  <Button size="sm" variant={statusFilter === "trashed" ? "default" : "outline"} onClick={() => setStatusFilter("trashed")}>回收站</Button>
-                  <Button size="sm" variant={statusFilter === "all" ? "default" : "outline"} onClick={() => setStatusFilter("all")}>全部</Button>
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <CardTitle>文件列表</CardTitle>
+                <div className="flex w-full gap-2 md:w-auto">
+                  <div className="relative w-full md:w-72">
+                    <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-slate-400" />
+                    <Input className="pl-9" placeholder="搜索文件" value={query} onChange={(e) => setQuery(e.target.value)} />
+                  </div>
+                  <Input type="file" onChange={onUpload} className="max-w-[220px]" />
                 </div>
               </div>
-              <form onSubmit={onSearchSubmit} className="relative w-full">
-                <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-slate-400" />
-                <Input className="pl-9" placeholder="搜索文件名" value={query} onChange={(e) => setQuery(e.target.value)} />
-              </form>
+              {uploading ? <Progress value={progress} /> : null}
+              {uploadState ? <CardDescription>上传会话：{uploadState.id} · {uploadState.uploadedChunks}/{uploadState.totalChunks}</CardDescription> : null}
             </CardHeader>
             <CardContent>
-              {filesLoading ? (
-                <div className="space-y-2">{Array.from({ length: 4 }).map((_, idx) => <div key={idx} className="h-16 animate-pulse rounded-xl bg-slate-100" />)}</div>
-              ) : filesError ? (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
-                  <p className="flex items-center gap-2 font-medium"><AlertTriangle className="size-4" /> 文件加载失败</p>
-                  <p className="mt-1 text-xs">{filesError}</p>
+              {filesLoading ? <div className="h-32 animate-pulse rounded-xl bg-slate-100" /> : null}
+              {filesError ? <p className="flex items-center gap-2 text-sm text-red-600"><AlertTriangle className="size-4" />{filesError}</p> : null}
+              {!filesLoading && !filesError ? (
+                <div className="overflow-hidden rounded-xl border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 text-slate-500">
+                      <tr>
+                        <th className="px-3 py-2 text-left">文件名</th>
+                        <th className="px-3 py-2 text-left">类型</th>
+                        <th className="px-3 py-2 text-left">大小</th>
+                        <th className="px-3 py-2 text-left">更新时间</th>
+                        <th className="px-3 py-2 text-right">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {files.map((file) => (
+                        <tr key={file.id} className="border-t hover:bg-slate-50">
+                          <td className="px-3 py-2 font-medium">{file.name}</td>
+                          <td className="px-3 py-2">{file.type}</td>
+                          <td className="px-3 py-2">{formatSize(file.size)}</td>
+                          <td className="px-3 py-2">{file.updatedAt}</td>
+                          <td className="px-3 py-2 text-right">
+                            <div className="flex justify-end gap-2">
+                              <Button size="sm" variant="outline" onClick={() => void loadPreview(file.id)}><Eye className="mr-1 size-4" />预览</Button>
+                              <Button size="sm" variant="outline" onClick={() => void createShare(file.id)}><Link2 className="mr-1 size-4" />分享</Button>
+                              {file.status === "active" ? (
+                                <Button size="sm" variant="outline" onClick={() => void updateStatus(file.id, "trashed")}><Trash2 className="mr-1 size-4" />回收站</Button>
+                              ) : (
+                                <Button size="sm" variant="outline" onClick={() => void updateStatus(file.id, "active")}><RotateCcw className="mr-1 size-4" />恢复</Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ) : filtered.length === 0 ? (
-                <div className="rounded-xl border border-dashed p-8 text-center text-sm text-slate-500">暂无匹配文件（empty state）</div>
-              ) : (
-                <div className="space-y-2">
-                  {filtered.map((file) => (
-                    <div key={file.id} className="flex flex-col gap-2 rounded-xl border bg-white p-3">
-                      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                        <div>
-                          <p className="font-medium text-slate-900">{file.name}</p>
-                          <p className="text-xs text-slate-500">{file.folder} · {file.updatedAt}</p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline">{file.type}</Badge>
-                          <Badge variant={file.status === "active" ? "secondary" : "outline"}>{file.status}</Badge>
-                          <span className="text-sm text-slate-600">{formatSize(file.size)}</span>
-                          <Button size="sm" variant="outline" onClick={() => void loadPreview(file.id)}><Eye className="mr-1 size-4" />预览</Button>
-                          <Button size="sm" variant="outline" onClick={() => void createShare(file.id)}><Link2 className="mr-1 size-4" />分享</Button>
-                          {file.status === "active" ? (
-                            <Button size="sm" variant="outline" onClick={() => void updateStatus(file.id, "trashed")}><Trash2 className="mr-1 size-4" />移入回收站</Button>
-                          ) : (
-                            <Button size="sm" variant="outline" onClick={() => void updateStatus(file.id, "active")}><RotateCcw className="mr-1 size-4" />恢复</Button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              ) : null}
             </CardContent>
           </Card>
-        </section>
 
-        <section className="rounded-2xl border bg-white p-4 text-xs text-slate-500">
-          <p className="flex items-center gap-2 font-medium text-slate-700"><Database className="size-4" /> 状态覆盖：loading / empty / error / success + trash/restore + preview metadata</p>
-          {lastShareUrl ? (
-            <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700">最近分享链接（已尝试自动复制）：{lastShareUrl}</p>
-          ) : null}
-          {previewLoading ? (
-            <p className="mt-2">正在加载预览信息...</p>
-          ) : preview ? (
-            <div className="mt-2 rounded-xl border bg-slate-50 p-3 text-slate-700">
-              <p className="font-medium">预览：{preview.name}</p>
-              <p className="mt-1">类型：{preview.previewType} / {preview.mimeType}</p>
-              <p>大小：{formatSize(preview.sizeBytes)}</p>
-              <p>来源：{preview.source}</p>
-              <p className="text-xs text-slate-500">{preview.note}</p>
-            </div>
-          ) : (
-            <p className="mt-2">点击文件「预览」查看预览元数据。</p>
-          )}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>预览面板</CardTitle>
+                <CardDescription>真实文件流接入前的预览元数据层</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {preview ? (
+                  <div className="space-y-1 text-sm">
+                    <p className="font-medium">{preview.name}</p>
+                    <p>{preview.mimeType} · {formatSize(preview.sizeBytes)}</p>
+                    <p className="text-slate-500">{preview.note}</p>
+                  </div>
+                ) : <p className="text-sm text-slate-500">点击文件“预览”查看信息。</p>}
+                {lastShareUrl ? <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">最近分享：{lastShareUrl}</p> : null}
+              </CardContent>
+            </Card>
 
-          <div className="mt-4 space-y-2">
-            <p className="font-medium text-slate-700">最近分享记录</p>
-            {shares.length === 0 ? (
-              <p>暂无分享记录</p>
-            ) : (
-              <div className="space-y-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>分享管理</CardTitle>
+                <CardDescription>访问量/失败次数/停用管理</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
                 {shares.slice(0, 5).map((item) => (
-                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-slate-50 px-3 py-2">
-                    <div>
-                      <p className="text-slate-800">{item.file.name}</p>
-                      <p className="text-xs text-slate-500">{item.url} · {item.isActive ? "生效中" : "已停用"}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button size="sm" variant="outline" onClick={() => window.open(item.url, "_blank")}>访问</Button>
-                      {item.isActive ? <Button size="sm" variant="outline" onClick={() => void revokeShare(item.token)}>停用</Button> : null}
+                  <div key={item.id} className="rounded-lg border bg-slate-50 p-2 text-xs">
+                    <p className="font-medium text-slate-700">{item.file.name}</p>
+                    <p className="text-slate-500">访问 {item.accessCount} 次 · 失败 {item.failedAttempts} 次</p>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <a className="truncate text-blue-600" href={item.url} target="_blank">{item.url}</a>
+                      {item.isActive ? <Button size="sm" variant="outline" onClick={() => void revokeShare(item.token)}>停用</Button> : <Badge variant="outline">已停用</Badge>}
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
+                {shares.length === 0 ? <p className="text-sm text-slate-500">暂无分享记录</p> : null}
+              </CardContent>
+            </Card>
           </div>
         </section>
       </div>
