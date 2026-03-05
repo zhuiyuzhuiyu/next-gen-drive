@@ -213,6 +213,7 @@ export default function Home() {
         </div>
       </header>
 
+      <div className="pointer-events-none fixed inset-0 -z-10 opacity-40 [background:radial-gradient(circle_at_20%_20%,#a5b4fc_0,transparent_36%),radial-gradient(circle_at_80%_10%,#67e8f9_0,transparent_32%),radial-gradient(circle_at_80%_80%,#c4b5fd_0,transparent_30%)]" />
       <div className="mx-auto grid max-w-7xl gap-4 px-4 py-4 lg:grid-cols-[220px_1fr]">
         <aside className="rounded-2xl border border-indigo-100 bg-white/90 p-3 shadow-sm">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">文件分区</p>
@@ -234,6 +235,27 @@ export default function Home() {
             <Card><CardHeader className="pb-2"><CardDescription>有效</CardDescription><CardTitle>{summary?.activeFiles ?? "--"}</CardTitle></CardHeader></Card>
             <Card><CardHeader className="pb-2"><CardDescription>回收站</CardDescription><CardTitle>{summary?.trashFiles ?? "--"}</CardTitle></CardHeader></Card>
             <Card><CardHeader className="pb-2"><CardDescription>已用空间</CardDescription><CardTitle>{summary ? formatSize(summary.totalSizeBytes) : "--"}</CardTitle></CardHeader></Card>
+          </div>
+
+          <div className="grid gap-3 lg:grid-cols-3">
+            <Card className="bg-white/90">
+              <CardHeader className="pb-2"><CardTitle className="text-base">快捷操作</CardTitle><CardDescription>高频动作直达</CardDescription></CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                <Button size="sm">新建文件夹</Button>
+                <Button size="sm" variant="outline">批量上传</Button>
+                <Button size="sm" variant="outline">最近恢复</Button>
+              </CardContent>
+            </Card>
+            <Card className="bg-white/90 lg:col-span-2">
+              <CardHeader className="pb-2"><CardTitle className="text-base">活跃趋势</CardTitle><CardDescription>最近 7 天（占位图）</CardDescription></CardHeader>
+              <CardContent>
+                <div className="grid h-20 grid-cols-7 items-end gap-2 rounded-lg bg-gradient-to-r from-indigo-50 to-sky-50 p-2">
+                  {[38, 52, 41, 69, 58, 74, 63].map((v, i) => (
+                    <div key={i} className="rounded bg-gradient-to-t from-indigo-500 to-sky-400" style={{ height: `${v}%` }} />
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           </div>
 
           <Card>
