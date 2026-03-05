@@ -86,16 +86,25 @@ export default function SharePage() {
               <p className="mt-1 text-slate-600">{result.file.mimeType} · {formatSize(result.file.sizeBytes)}</p>
               <p className="text-slate-600">可下载：{result.access.allowDownload ? "是" : "否"}</p>
               <p className="mt-2 text-xs text-slate-500">{result.note}</p>
-              {result.access.allowDownload ? (
+              <div className="mt-3 flex flex-wrap gap-2">
                 <a
-                  href={`/api/files/${result.file.id}/download?shareToken=${result.access.token}`}
-                  className="mt-3 inline-flex rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white"
+                  href={`/api/files/${result.file.id}/preview`}
+                  target="_blank"
+                  className="inline-flex rounded-md border border-indigo-200 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700"
                 >
-                  下载文件
+                  查看预览信息
                 </a>
-              ) : (
-                <p className="mt-2 text-xs text-amber-600">此分享不允许下载</p>
-              )}
+                {result.access.allowDownload ? (
+                  <a
+                    href={`/api/files/${result.file.id}/download?shareToken=${result.access.token}`}
+                    className="inline-flex rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white"
+                  >
+                    下载文件
+                  </a>
+                ) : (
+                  <p className="mt-2 text-xs text-amber-600">此分享不允许下载</p>
+                )}
+              </div>
             </div>
           ) : null}
         </CardContent>

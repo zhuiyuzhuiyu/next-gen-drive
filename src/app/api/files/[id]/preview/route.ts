@@ -35,6 +35,8 @@ export async function GET(_: Request, { params }: Params) {
     const previewType = getPreviewType(file.mimeType);
     const canPreview = previewType !== "unknown";
 
+    const previewUrl = file.s3Key && /^https?:\/\//.test(file.s3Key) ? file.s3Key : null;
+
     return NextResponse.json({
       preview: {
         id: file.id,
@@ -43,9 +45,10 @@ export async function GET(_: Request, { params }: Params) {
         sizeBytes: Number(file.sizeBytes),
         previewType,
         canPreview,
-        source: file.s3Key ? "s3" : "metadata-only",
-        note: file.s3Key
-          ? "已检测到对象存储键，可继续接入签名 URL 直读预览。"
+        previewUrl,
+        source: previewUrl ? "s3-url" : "metadata-only",
+        note: previewUrl
+          ? "已接入真实预览 URL，可直接在前端渲染。"
           : "当前为预览元数据模式（未接入真实文件流）。",
         updatedAt: file.updatedAt,
       },

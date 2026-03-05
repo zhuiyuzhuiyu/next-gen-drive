@@ -50,6 +50,7 @@ type PreviewData = {
   mimeType: string;
   sizeBytes: number;
   previewType: string;
+  previewUrl: string | null;
   source: string;
   note: string;
 };
@@ -366,9 +367,19 @@ export default function Home() {
               </CardHeader>
               <CardContent>
                 {preview ? (
-                  <div className="space-y-1 text-sm">
+                  <div className="space-y-2 text-sm">
                     <p className="font-medium">{preview.name}</p>
                     <p>{preview.mimeType} · {formatSize(preview.sizeBytes)}</p>
+                    {preview.previewUrl && preview.previewType === "image" ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={preview.previewUrl} alt={preview.name} className="max-h-48 rounded-lg border object-contain" />
+                    ) : null}
+                    {preview.previewUrl && preview.previewType === "pdf" ? (
+                      <iframe src={preview.previewUrl} className="h-56 w-full rounded-lg border" title={preview.name} />
+                    ) : null}
+                    {preview.previewUrl ? (
+                      <a className="text-xs text-blue-600" href={preview.previewUrl} target="_blank">打开原始预览链接</a>
+                    ) : null}
                     <p className="text-slate-500">{preview.note}</p>
                   </div>
                 ) : <p className="text-sm text-slate-500">点击文件“预览”查看信息。</p>}
