@@ -1,36 +1,65 @@
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { execFileSync, execSync } from "node:child_process";
 
-const prisma = new PrismaClient();
 const startedAt = Date.now();
 
+function resolvePsqlBinary() {
+  if (process.env.PSQL_BIN) return process.env.PSQL_BIN;
+
+  try {
+    return execSync("command -v psql", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    throw new Error("psql not found in PATH; set PSQL_BIN to the psql executable");
+  }
+}
+
 try {
-  const rows = await prisma.$queryRaw`
-    SELECT current_database() AS db_name, current_user AS db_user
-  `;
+  const rawUrl = process.env.DATABASE_URL;
+  if (!rawUrl) throw new Error("DATABASE_URL is not set");
 
-  const row = rows?.[0] ?? {};
-  const payload = {
-    ok: true,
-    engine: "postgresql",
-    database: "reachable",
-    dbName: row.db_name ?? null,
-    dbUser: row.db_user ?? null,
-    latencyMs: Date.now() - startedAt,
-  };
+  const psql = resolvePsqlBinary();
+  const u = new URL(rawUrl);
+  u.searchParams.delete("schema");
+  const psqlUrl = u.toString();
 
-  console.log(JSON.stringify(payload, null, 2));
+  const output = execFileSync(psql, [psqlUrl, "-t", "-A", "-c", "select current_database(), current_user;"], {
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+    .toString()
+    .trim();
+
+  const [dbName, dbUser] = output.split("|");
+
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        engine: "postgresql",
+        database: "reachable",
+        dbName: dbName || null,
+        dbUser: dbUser || null,
+        latencyMs: Date.now() - startedAt,
+      },
+      null,
+      2
+    )
+  );
   process.exitCode = 0;
 } catch (error) {
-  const payload = {
-    ok: false,
-    engine: "postgresql",
-    database: "unreachable",
-    latencyMs: Date.now() - startedAt,
-    message: error instanceof Error ? error.message : "DB readiness check failed",
-  };
-
-  console.error(JSON.stringify(payload, null, 2));
+  console.error(
+    JSON.stringify(
+      {
+        ok: false,
+        engine: "postgresql",
+        database: "unreachable",
+        latencyMs: Date.now() - startedAt,
+        message: error instanceof Error ? error.message : "DB readiness check failed",
+      },
+      null,
+      2
+    )
+  );
   process.exitCode = 1;
-} finally {
-  await prisma.$disconnect();
 }
