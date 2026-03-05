@@ -4,9 +4,26 @@ import { db } from "@/lib/db";
 export async function GET(request: NextRequest) {
   try {
     const status = request.nextUrl.searchParams.get("status") ?? "active";
+    const q = request.nextUrl.searchParams.get("q")?.trim();
+
+    const where: {
+      status?: string;
+      name?: { contains: string; mode: "insensitive" };
+    } = {};
+
+    if (status !== "all") {
+      where.status = status;
+    }
+
+    if (q) {
+      where.name = {
+        contains: q,
+        mode: "insensitive",
+      };
+    }
 
     const rows = await db.file.findMany({
-      where: { status },
+      where,
       orderBy: { updatedAt: "desc" },
       select: {
         id: true,
