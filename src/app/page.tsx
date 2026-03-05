@@ -82,6 +82,9 @@ export default function Home() {
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"active" | "trashed" | "all">("active");
+  const [sortBy, setSortBy] = useState<"updatedAt" | "size" | "name">("updatedAt");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filesLoading, setFilesLoading] = useState(true);
   const [filesError, setFilesError] = useState<string | null>(null);
 
@@ -156,13 +159,15 @@ export default function Home() {
     await loadData(statusFilter, query);
   }
 
-  async function updateStatus(fileId: string, status: "active" | "trashed") {
+  async function updateStatus(fileId: string, status: "active" | "trashed", refresh = true) {
     await fetch(`/api/files/${fileId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
-    await loadData(statusFilter, query);
+    if (refresh) {
+      await loadData(statusFilter, query);
+    }
   }
 
   async function loadPreview(fileId: string) {
@@ -197,6 +202,19 @@ export default function Home() {
     });
     await loadData(statusFilter, query);
   }
+
+  async function bulkMove(status: "active" | "trashed") {
+    await Promise.all(selectedIds.map((id) => updateStatus(id, status, false)));
+    setSelectedIds([]);
+    await loadData(statusFilter, query);
+  }
+
+  const displayedFiles = [...files].sort((a, b) => {
+    const direction = sortDir === "asc" ? 1 : -1;
+    if (sortBy === "size") return (a.size - b.size) * direction;
+    if (sortBy === "name") return a.name.localeCompare(b.name) * direction;
+    return a.updatedAt.localeCompare(b.updatedAt) * direction;
+  });
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-sky-50 via-indigo-50 to-violet-100 text-slate-900">
@@ -274,6 +292,10 @@ export default function Home() {
                   <Input type="file" onChange={onUpload} className="max-w-[220px]" />
                 </div>
               </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" disabled={selectedIds.length === 0} onClick={() => void bulkMove("trashed")}>批量移入回收站（{selectedIds.length}）</Button>
+                <Button size="sm" variant="outline" disabled={selectedIds.length === 0} onClick={() => void bulkMove("active")}>批量恢复（{selectedIds.length}）</Button>
+              </div>
               {uploading ? <Progress value={progress} /> : null}
               {uploadState ? <CardDescription>上传会话：{uploadState.id} · {uploadState.uploadedChunks}/{uploadState.totalChunks}</CardDescription> : null}
             </CardHeader>
@@ -285,16 +307,32 @@ export default function Home() {
                   <table className="w-full text-sm">
                     <thead className="bg-gradient-to-r from-indigo-50 to-sky-50 text-slate-600">
                       <tr>
-                        <th className="px-3 py-2 text-left">文件名</th>
+                        <th className="px-3 py-2 text-left">
+                          <input
+                            type="checkbox"
+                            checked={displayedFiles.length > 0 && selectedIds.length === displayedFiles.length}
+                            onChange={(e) => setSelectedIds(e.target.checked ? displayedFiles.map((f) => f.id) : [])}
+                          />
+                        </th>
+                        <th className="px-3 py-2 text-left">
+                          <button className="font-medium" onClick={() => { setSortBy("name"); setSortDir(sortDir === "asc" ? "desc" : "asc"); }}>文件名</button>
+                        </th>
                         <th className="px-3 py-2 text-left">类型</th>
-                        <th className="px-3 py-2 text-left">大小</th>
-                        <th className="px-3 py-2 text-left">更新时间</th>
+                        <th className="px-3 py-2 text-left">
+                          <button className="font-medium" onClick={() => { setSortBy("size"); setSortDir(sortDir === "asc" ? "desc" : "asc"); }}>大小</button>
+                        </th>
+                        <th className="px-3 py-2 text-left">
+                          <button className="font-medium" onClick={() => { setSortBy("updatedAt"); setSortDir(sortDir === "asc" ? "desc" : "asc"); }}>更新时间</button>
+                        </th>
                         <th className="px-3 py-2 text-right">操作</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {files.map((file) => (
+                      {displayedFiles.map((file) => (
                         <tr key={file.id} className="border-t hover:bg-slate-50">
+                          <td className="px-3 py-2">
+                            <input type="checkbox" checked={selectedIds.includes(file.id)} onChange={(e) => setSelectedIds((prev) => e.target.checked ? [...prev, file.id] : prev.filter((id) => id !== file.id))} />
+                          </td>
                           <td className="px-3 py-2 font-medium">{file.name}</td>
                           <td className="px-3 py-2">{file.type}</td>
                           <td className="px-3 py-2">{formatSize(file.size)}</td>
