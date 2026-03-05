@@ -111,12 +111,41 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   try {
     const { token } = await params;
     const payload = await request.json();
-    const isActive = Boolean(payload?.isActive);
+
+    const data: {
+      isActive?: boolean;
+      allowDownload?: boolean;
+      expiresAt?: Date | null;
+      passwordHash?: string | null;
+      failedAttempts?: number;
+      lockedUntil?: Date | null;
+    } = {};
+
+    if (payload?.isActive != null) data.isActive = Boolean(payload.isActive);
+    if (payload?.allowDownload != null) data.allowDownload = Boolean(payload.allowDownload);
+
+    if (payload?.expiresInHours != null) {
+      const expiresInHours = Number(payload.expiresInHours);
+      data.expiresAt = expiresInHours > 0 ? new Date(Date.now() + expiresInHours * 3600 * 1000) : null;
+    }
+
+    if (payload?.password != null) {
+      const password = String(payload.password).trim();
+      data.passwordHash = password ? hashPassword(password) : null;
+      data.failedAttempts = 0;
+      data.lockedUntil = null;
+    }
 
     const updated = await db.share.update({
       where: { token },
-      data: { isActive },
-      select: { token: true, isActive: true, updatedAt: true },
+      data,
+      select: {
+        token: true,
+        isActive: true,
+        allowDownload: true,
+        expiresAt: true,
+        updatedAt: true,
+      },
     });
 
     return NextResponse.json({ share: updated });

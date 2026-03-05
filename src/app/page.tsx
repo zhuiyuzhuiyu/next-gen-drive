@@ -195,13 +195,17 @@ export default function Home() {
     }
   }
 
-  async function revokeShare(token: string) {
+  async function updateShare(token: string, payload: Record<string, unknown>) {
     await fetch(`/api/shares/${token}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: false }),
+      body: JSON.stringify(payload),
     });
     await loadData(statusFilter, query);
+  }
+
+  async function revokeShare(token: string) {
+    await updateShare(token, { isActive: false });
   }
 
   async function bulkMove(status: "active" | "trashed") {
@@ -397,9 +401,20 @@ export default function Home() {
                   <div key={item.id} className="rounded-lg border bg-slate-50 p-2 text-xs">
                     <p className="font-medium text-slate-700">{item.file.name}</p>
                     <p className="text-slate-500">访问 {item.accessCount} 次 · 失败 {item.failedAttempts} 次</p>
-                    <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                       <a className="truncate text-blue-600" href={item.url} target="_blank">{item.url}</a>
-                      {item.isActive ? <Button size="sm" variant="outline" onClick={() => void revokeShare(item.token)}>停用</Button> : <Badge variant="outline">已停用</Badge>}
+                      <div className="flex flex-wrap gap-1">
+                        <Button size="sm" variant="outline" onClick={() => void updateShare(item.token, { allowDownload: !item.allowDownload })}>{item.allowDownload ? "禁下" : "可下"}</Button>
+                        <Button size="sm" variant="outline" onClick={() => {
+                          const hours = window.prompt("新的有效期（小时，0=永久）", "24") ?? "24";
+                          void updateShare(item.token, { expiresInHours: Number(hours) });
+                        }}>改时效</Button>
+                        <Button size="sm" variant="outline" onClick={() => {
+                          const pwd = window.prompt("新密码（留空=清除）", "") ?? "";
+                          void updateShare(item.token, { password: pwd });
+                        }}>改密码</Button>
+                        {item.isActive ? <Button size="sm" variant="outline" onClick={() => void revokeShare(item.token)}>停用</Button> : <Badge variant="outline">已停用</Badge>}
+                      </div>
                     </div>
                   </div>
                 ))}
