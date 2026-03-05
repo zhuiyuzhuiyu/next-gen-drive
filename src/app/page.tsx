@@ -199,22 +199,22 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 text-slate-900">
-      <header className="border-b bg-white/90 backdrop-blur">
+    <main className="min-h-screen bg-gradient-to-br from-sky-50 via-indigo-50 to-violet-100 text-slate-900">
+      <header className="border-b border-indigo-100 bg-white/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
           <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-blue-600 p-2 text-white"><HardDrive className="size-4" /></div>
+            <div className="rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 p-2 text-white shadow-sm"><HardDrive className="size-4" /></div>
             <div>
               <p className="text-sm font-semibold">Next-Gen Drive</p>
               <p className="text-xs text-slate-500">Personal Cloud · Pro UI</p>
             </div>
           </div>
-          <Badge className="bg-slate-900 text-white">MVP Alpha</Badge>
+          <Badge className="bg-gradient-to-r from-fuchsia-600 to-violet-600 text-white">MVP Alpha</Badge>
         </div>
       </header>
 
       <div className="mx-auto grid max-w-7xl gap-4 px-4 py-4 lg:grid-cols-[220px_1fr]">
-        <aside className="rounded-2xl border bg-white p-3">
+        <aside className="rounded-2xl border border-indigo-100 bg-white/90 p-3 shadow-sm">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">文件分区</p>
           <div className="space-y-2">
             <Button className="w-full justify-start" variant={statusFilter === "active" ? "default" : "ghost"} onClick={() => setStatusFilter("active")}><FolderTree className="mr-2 size-4" />我的文件</Button>
@@ -257,7 +257,7 @@ export default function Home() {
               {!filesLoading && !filesError ? (
                 <div className="overflow-hidden rounded-xl border">
                   <table className="w-full text-sm">
-                    <thead className="bg-slate-50 text-slate-500">
+                    <thead className="bg-gradient-to-r from-indigo-50 to-sky-50 text-slate-600">
                       <tr>
                         <th className="px-3 py-2 text-left">文件名</th>
                         <th className="px-3 py-2 text-left">类型</th>

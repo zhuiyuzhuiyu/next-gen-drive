@@ -61,8 +61,8 @@ export default function SharePage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-xl px-4 py-12">
-      <Card className="rounded-2xl">
+    <main className="mx-auto min-h-screen max-w-xl bg-gradient-to-br from-sky-50 via-indigo-50 to-violet-100 px-4 py-12">
+      <Card className="rounded-2xl border-indigo-100 bg-white/90 shadow-lg">
         <CardHeader>
           <CardTitle>Next-Gen 分享访问</CardTitle>
           <CardDescription>输入分享密码后查看文件信息（首版）</CardDescription>
@@ -74,14 +74,14 @@ export default function SharePage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <Button onClick={() => void verifyAccess()} disabled={loading}>
+          <Button className="bg-gradient-to-r from-blue-600 to-violet-600 text-white" onClick={() => void verifyAccess()} disabled={loading}>
             {loading ? "校验中..." : "访问分享"}
           </Button>
 
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
           {result ? (
-            <div className="rounded-xl border bg-slate-50 p-3 text-sm">
+            <div className="rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50 to-sky-50 p-3 text-sm">
               <p className="font-medium">{result.file.name}</p>
               <p className="mt-1 text-slate-600">{result.file.mimeType} · {formatSize(result.file.sizeBytes)}</p>
               <p className="text-slate-600">可下载：{result.access.allowDownload ? "是" : "否"}</p>
