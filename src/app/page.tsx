@@ -309,7 +309,7 @@ export default function Home() {
           </div>
         </aside>
 
-        <section className="space-y-4">
+        <section className="flex h-[calc(100vh-96px)] flex-col gap-4 overflow-hidden">
           <div className="grid gap-3 md:grid-cols-4">
             <Card><CardHeader className="pb-2"><CardDescription>总文件</CardDescription><CardTitle>{summary?.totalFiles ?? "--"}</CardTitle></CardHeader></Card>
             <Card><CardHeader className="pb-2"><CardDescription>有效</CardDescription><CardTitle>{summary?.activeFiles ?? "--"}</CardTitle></CardHeader></Card>
@@ -342,7 +342,7 @@ export default function Home() {
             </Card>
           </div>
 
-          <Card>
+          <Card className="mt-auto flex flex-1 flex-col overflow-hidden">
             <CardHeader>
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <CardTitle>文件列表</CardTitle>
@@ -361,11 +361,11 @@ export default function Home() {
               {uploading ? <Progress value={progress} /> : null}
               {uploadState ? <CardDescription>上传会话：{uploadState.id} · {uploadState.uploadedChunks}/{uploadState.totalChunks}</CardDescription> : null}
             </CardHeader>
-            <CardContent className="min-h-[460px]">
+            <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {filesLoading ? <div className="h-[420px] animate-pulse rounded-xl bg-slate-100" /> : null}
               {filesError ? <p className="flex items-center gap-2 text-sm text-red-600"><AlertTriangle className="size-4" />{filesError}</p> : null}
               {!filesLoading && !filesError ? (
-                <div className="overflow-hidden rounded-xl border">
+                <div className="min-h-0 flex-1 overflow-auto rounded-xl border">
                   <table className="w-full text-sm">
                     <thead className="bg-gradient-to-r from-indigo-50 to-sky-50 text-slate-600">
                       <tr>
@@ -434,7 +434,7 @@ export default function Home() {
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="hidden grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
                 <CardTitle>预览面板</CardTitle>
